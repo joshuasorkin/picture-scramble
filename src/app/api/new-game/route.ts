@@ -4,6 +4,7 @@ import { connectToDatabase } from "@/lib/db/connection";
 import { generateWordAndPictureUntilSuccess } from "@/lib/openai/word-and-picture";
 import { generateCompliment } from "@/lib/openai/generate-compliment";
 import { scramblePhrase } from "@/lib/game/scramble";
+import { findMismatches } from "@/lib/game/mismatches";
 import { getSHA256Hash } from "@/lib/game/hash";
 import { getDefaultContact } from "@/lib/game/contact-info";
 import { Game } from "@/lib/db/models/game";
@@ -71,6 +72,7 @@ export async function GET(request: NextRequest) {
       solution: word,
       solutionHash,
       scramble,
+      scrambleOutOfPlace: findMismatches(word, scramble).length,
       picture,
       compliment,
       date_create: new Date(),

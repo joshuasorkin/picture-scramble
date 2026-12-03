@@ -152,7 +152,9 @@ body {
   overflow: hidden;
 }
 
-/* Lies exactly over #game-image while a new picture is revealed */
+/* Lies exactly over #game-image: the pixelated picture while it's blocky,
+   and the next picture while it is revealed */
+#pixel-canvas,
 #reveal-canvas {
   position: absolute;
   top: 0;
@@ -160,6 +162,26 @@ body {
   width: 100%;
   height: auto;
   pointer-events: none;
+}
+
+/* Keep the blocks crisp when the canvas is scaled to fit */
+#pixel-canvas {
+  image-rendering: pixelated;
+}
+
+#sharpen-button {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 /* ---- Victory ---- */
@@ -326,7 +348,8 @@ body {
 
 /* ---- Help Overlay ---- */
 
-#helpOverlay {
+#helpOverlay,
+.modal-overlay {
   position: fixed;
   inset: 0;
   background-color: rgba(0, 0, 0, 0.5);
@@ -337,7 +360,8 @@ body {
   padding: 16px;
 }
 
-#helpContent {
+#helpContent,
+.modal-content {
   background-color: #fefefe;
   padding: 24px 20px 20px;
   border-radius: 8px;
@@ -349,7 +373,8 @@ body {
   color: #4b2e09;
 }
 
-#helpContent h2 {
+#helpContent h2,
+.modal-content h2 {
   font-size: 1.4rem;
   font-weight: bold;
   margin: 0 48px 12px 0;
@@ -366,7 +391,8 @@ body {
   line-height: 1.4;
 }
 
-#helpCloseBtn {
+#helpCloseBtn,
+.modal-close {
   background: #4b2e09;
   color: #fff;
   border: none;
@@ -377,6 +403,186 @@ body {
   right: 12px;
   width: 44px;
   height: 44px;
+}
+
+/* ---- Feedback ---- */
+
+#footer-buttons {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+#feedback-button {
+  background: none;
+  border: none;
+  padding: 8px;
+  cursor: pointer;
+  line-height: 0;
+}
+
+#feedback-button path {
+  stroke: #4b2e09;
+  fill: #4b2e09;
+}
+
+#feedback-button path:first-child {
+  fill: none;
+}
+
+#feedback-button:hover path {
+  stroke: #8b4513;
+}
+
+#feedback-button:hover path:last-child {
+  fill: #8b4513;
+}
+
+.feedback-note {
+  text-align: left;
+  margin-bottom: 12px;
+}
+
+#feedback-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.feedback-reason {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #4b2e09;
+  border-radius: 8px;
+  background: #fff;
+  color: #4b2e09;
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.feedback-reason:hover:not(:disabled) {
+  background: #f6eee4;
+}
+
+.feedback-reason:disabled {
+  background: #4b2e09;
+  color: #fff;
+  cursor: default;
+}
+
+/* ---- Settings ---- */
+
+/* Top-right corner of the game area, clear of the footer's buttons */
+#settings-button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: none;
+  border: none;
+  padding: 6px;
+  cursor: pointer;
+  line-height: 0;
+}
+
+#settings-button path,
+#settings-button circle {
+  stroke: #4b2e09;
+}
+
+#settings-button:hover path,
+#settings-button:hover circle {
+  stroke: #8b4513;
+}
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+}
+
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setting-label {
+  font-weight: bold;
+}
+
+.setting-hint {
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+
+.setting-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+/* 16px text so phones don't zoom in when the field is tapped */
+.setting-field {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #4b2e09;
+  border-radius: 8px;
+  background: #fff;
+  color: #4b2e09;
+  font-size: 1rem;
+}
+
+select.setting-field {
+  max-width: 60%;
+  cursor: pointer;
+}
+
+.settings-note {
+  margin-top: 16px;
+  font-size: 0.9rem;
+  font-style: italic;
+  text-align: left;
+}
+
+.setting-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 52px;
+  height: 32px;
+  border: none;
+  border-radius: 999px;
+  background: #c9b8a3;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.setting-switch[aria-checked="true"] {
+  background: #4b2e09;
+}
+
+.setting-switch-knob {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.setting-switch[aria-checked="true"] .setting-switch-knob {
+  transform: translateX(20px);
 }
 
 /* ---- Contact Overlay ---- */

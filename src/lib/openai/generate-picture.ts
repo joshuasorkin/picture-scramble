@@ -43,7 +43,7 @@ export interface PictureOptions {
   savedStyle?: boolean;
 }
 
-const IMAGE_MODEL = "gpt-image-2.5-flare";
+export const IMAGE_MODEL = "gpt-image-2.5-flare";
 
 // Fallback styles for when the time-and-place style can't be described
 export const ART_STYLES = [

@@ -11,6 +11,10 @@ import {
   clockSeconds,
   type Clock,
 } from "@/lib/game/clock";
+import { canSharpen, lowerPuzzleValue, SHARPEN_COST } from "@/lib/game/pixelate";
+import type { FeedbackReason } from "@/lib/game/feedback";
+import { gameChoices, type GameChoices } from "@/lib/game/settings";
+import { readSettings } from "./useSettings";
 
 export type GameStatus =
   | "loading"
@@ -45,6 +49,8 @@ export interface GameState {
   clock: Clock | null;
   // Whole seconds taken to solve; set on victory
   solveSeconds: number | null;
+  // How far the pixelated picture has been sharpened (see pixelate.ts)
+  sharpenLevel: number;
 }
 
 export interface ShareContent {
@@ -74,7 +80,9 @@ function preloadImage(url: string): Promise<void> {
   });
 }
 
-function postGameEvent(event: Record<string, string | number>): Promise<void> {
+type GameEvent = Record<string, string | number | boolean>;
+
+function postGameEvent(event: GameEvent): Promise<void> {
   return fetch("/api/game-event", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -101,8 +109,22 @@ function sendVisitEvent(): Promise<void> {
 }
 
 // Fire-and-forget analytics event; failures never affect the game.
-function sendGameEvent(event: Record<string, string | number>): void {
+function sendGameEvent(event: GameEvent): void {
   sendVisitEvent().then(() => postGameEvent(event));
+}
+
+// Run after the next frame is painted (approximately: two animation frames),
+// so a timing includes rendering the result. Falls back to a timeout in a
+// hidden tab, where animation frames don't run.
+function afterNextPaint(callback: () => void): void {
+  let done = false;
+  const run = () => {
+    if (done) return;
+    done = true;
+    callback();
+  };
+  requestAnimationFrame(() => requestAnimationFrame(run));
+  setTimeout(run, 1000);
 }
 
 // Load a picture and game data, warming the image cache first
@@ -116,6 +138,12 @@ async function fetchGame(url: string): Promise<GameData | null> {
   } catch {
     return null;
   }
+}
+
+// Language and topic for the next game, read when it is requested: from the
+// URL, else the saved settings
+function currentChoices(): GameChoices {
+  return gameChoices(new URLSearchParams(window.location.search), readSettings());
 }
 
 // Drop ?puzzle= once the shared puzzle has loaded, so a reload or the next
@@ -144,10 +172,13 @@ async function sha256Hash(str: string): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function useGame() {
+interface UseGameOptions {
+  // The "Blocky pictures" setting: when off, pictures are never pixelated
+  pixelate: boolean;
+}
+
+export function useGame({ pixelate }: UseGameOptions) {
   const searchParams = useSearchParams();
-  const lang = searchParams.get("lang") ?? undefined;
-  const topic = searchParams.get("topic") ?? undefined;
   // Shared puzzle to show first, read once on mount
   const sharedPuzzle = useRef(searchParams.get("puzzle"));
 
@@ -166,6 +197,7 @@ export function useGame() {
     defaultContactInfo: "",
     clock: null,
     solveSeconds: null,
+    sharpenLevel: 0,
   });
 
   useEffect(() => {
@@ -204,6 +236,9 @@ export function useGame() {
   const preloadQueue = useRef<GameData[]>([]);
   const scoreRef = useRef(0);
   const gamesRequested = useRef(0);
+  // Bumped when the language or topic changes, so games requested for the
+  // old choice are dropped when they arrive
+  const generation = useRef(0);
 
   const fetchDefaultContact = useCallback(async () => {
     try {
@@ -219,6 +254,8 @@ export function useGame() {
     async (isPreload = false): Promise<GameData | null> => {
       if (isPreload && preloadQueue.current.length > 6) return null;
 
+      const requestedIn = generation.current;
+      const { lang, topic } = currentChoices();
       let url = `/api/new-game?score=${scoreRef.current}`;
       if (lang) url += `&lang=${encodeURIComponent(lang)}`;
       if (topic) url += `&topic=${encodeURIComponent(topic)}`;
@@ -227,15 +264,17 @@ export function useGame() {
       if (gamesRequested.current++ < SAVED_STYLE_GAMES) url += "&savedStyle=1";
 
       const gameData = await fetchGame(url);
+      if (requestedIn !== generation.current) return null;
       if (gameData && isPreload) {
         preloadQueue.current.push(gameData);
       }
       return gameData;
     },
-    [lang, topic]
+    []
   );
 
   const startNewGame = useCallback(async () => {
+    const startedIn = generation.current;
     setState((s) => ({
       ...s,
       status: "loading",
@@ -262,6 +301,8 @@ export function useGame() {
     if (!gameData) {
       gameData = preloadQueue.current.shift() ?? (await fetchGameData());
     }
+    // The language or topic changed while this game loaded: a newer start owns the screen
+    if (startedIn !== generation.current) return;
 
     if (!gameData) {
       setState((s) => ({
@@ -278,14 +319,17 @@ export function useGame() {
       status: "playing",
       gameId: gameData!.gameId,
       solutionHash: gameData!.solutionHash,
-      scramble: gameData!.scramble.toUpperCase(),
+      // Kept as served: tiles show capitals (tileLetter) but check the original letters
+      scramble: gameData!.scramble,
       picture: gameData!.picture,
       compliment: gameData!.compliment,
       contact: gameData!.contact,
       // A game shown in a background tab waits until the tab is seen
       clock: startClock(Date.now(), document.visibilityState === "hidden"),
+      // Set with the new picture, so the old one is never shown pixelated
+      sharpenLevel: 0,
     }));
-    sendGameEvent({ type: "start", gameId: gameData.gameId });
+    sendGameEvent({ type: "start", gameId: gameData.gameId, pixelated: readSettings().pixelate });
 
     // Preload next games
     fetchGameData(true);
@@ -293,28 +337,41 @@ export function useGame() {
   }, [fetchGameData, fetchDefaultContact, state.defaultContactInfo]);
 
   const submitGuess = useCallback(
-    async (rackString: string, isAutoSubmit = false) => {
+    async (rackString: string, isAutoSubmit = false, checkStartedAt = performance.now()) => {
       const userInput = rackString.toLowerCase();
       // Time at submit, so the server records what the timer shows
       const solveSeconds = clockSeconds(state.clock, Date.now());
+      const gameId = state.gameId;
 
       if (isAutoSubmit) {
         // Hash already matched client-side
-        sendGameEvent({
-          type: "solve",
-          gameId: state.gameId,
-          solution: userInput,
-          solveSeconds,
-        });
         setState((s) => {
           const next = victory(s, solveSeconds);
           scoreRef.current = next.score;
           return next;
         });
+        afterNextPaint(() =>
+          sendGameEvent({
+            type: "solve",
+            gameId,
+            solution: userInput,
+            solveSeconds,
+            checkMs: Math.round(performance.now() - checkStartedAt),
+          })
+        );
         return;
       }
 
       setState((s) => ({ ...s, status: "checking" }));
+      // Time from releasing the rack to the answer on screen
+      const reportCheckTime = () =>
+        afterNextPaint(() =>
+          sendGameEvent({
+            type: "pullCheck",
+            gameId,
+            ms: Math.round(performance.now() - checkStartedAt),
+          })
+        );
 
       try {
         const response = await fetch(
@@ -335,9 +392,10 @@ export function useGame() {
             ...s,
             status: "playing",
             mismatches: result.mismatches,
-            puzzleValue: Math.max(1, s.puzzleValue - 1),
+            puzzleValue: lowerPuzzleValue(s.puzzleValue, 1),
           }));
         }
+        reportCheckTime();
       } catch (error) {
         setState((s) => ({
           ...s,
@@ -351,14 +409,46 @@ export function useGame() {
 
   const checkAutoSubmit = useCallback(
     async (rackString: string) => {
-      const hash = await sha256Hash(rackString.toLowerCase());
+      const startedAt = performance.now();
+      let hash: string;
+      try {
+        hash = await sha256Hash(rackString.toLowerCase());
+      } catch (error) {
+        // e.g. no Web Crypto on an insecure origin: the player can still pull to check
+        console.error("Couldn't check the tiles:", error);
+        sendGameEvent({ type: "checkError", gameId: state.gameId });
+        return false;
+      }
       if (hash === state.solutionHash) {
-        submitGuess(rackString, true);
+        submitGuess(rackString, true, startedAt);
         return true;
       }
       return false;
     },
-    [state.solutionHash, submitGuess]
+    [state.solutionHash, state.gameId, submitGuess]
+  );
+
+  // Tap the pixelated picture to sharpen it, for a point off the puzzle
+  const sharpenPicture = useCallback(() => {
+    if (!pixelate || state.status !== "playing" || !canSharpen(state.sharpenLevel)) return;
+    sendGameEvent({ type: "sharpen", gameId: state.gameId });
+    setState((s) =>
+      s.status === "playing" && canSharpen(s.sharpenLevel)
+        ? {
+            ...s,
+            sharpenLevel: s.sharpenLevel + 1,
+            puzzleValue: lowerPuzzleValue(s.puzzleValue, SHARPEN_COST),
+          }
+        : s
+    );
+  }, [pixelate, state.status, state.sharpenLevel, state.gameId]);
+
+  // Report a problem with the current puzzle
+  const reportProblem = useCallback(
+    (reason: FeedbackReason) => {
+      if (state.gameId) sendGameEvent({ type: "feedback", gameId: state.gameId, reason });
+    },
+    [state.gameId]
   );
 
   const clearMismatches = useCallback(() => {
@@ -374,15 +464,25 @@ export function useGame() {
     startNewGame();
   }, [startNewGame, state.gameId, state.clock]);
 
+  // The language or topic changed: drop the games loaded for the old choice
+  // and start one with the new. The abandoned round isn't counted as a skip.
+  const restartGame = useCallback(() => {
+    generation.current++;
+    preloadQueue.current = [];
+    gamesRequested.current = 0;
+    startNewGame();
+  }, [startNewGame]);
+
   // Message and link for sharing the solved puzzle; records the share
   const shareGame = useCallback((): ShareContent | null => {
     if (state.status !== "victory" || state.solveSeconds === null) return null;
     sendGameEvent({ type: "share", gameId: state.gameId });
+    const { lang, topic } = currentChoices();
     return {
       text: shareMessage(state.solveSeconds),
       url: shareUrl(window.location.origin, state.gameId, lang, topic),
     };
-  }, [state.status, state.solveSeconds, state.gameId, lang, topic]);
+  }, [state.status, state.solveSeconds, state.gameId]);
 
   return {
     state,
@@ -390,7 +490,10 @@ export function useGame() {
     submitGuess,
     checkAutoSubmit,
     skipGame,
+    restartGame,
     clearMismatches,
     shareGame,
+    sharpenPicture,
+    reportProblem,
   };
 }

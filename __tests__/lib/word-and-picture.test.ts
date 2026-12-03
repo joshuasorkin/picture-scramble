@@ -95,6 +95,29 @@ describe("generateWordAndPictureUntilSuccess", () => {
     expect(result.word).toBe("grape");
   });
 
+  it("never falls back to the English word list in another language", async () => {
+    // A saved word keeps turning up already shown, then generated words are too, until one isn't
+    // (one-shot mocks, so nothing carries over to later tests)
+    mockDeps.getRandomWordByLanguage
+      .mockResolvedValueOnce("שלום")
+      .mockResolvedValueOnce("שלום")
+      .mockResolvedValueOnce("שלום")
+      .mockResolvedValueOnce("שלום")
+      .mockResolvedValueOnce(null);
+    mockDeps.wordGeneratedToday
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    vi.mocked(generateWord).mockResolvedValueOnce("ספר");
+
+    const result = await generateWordAndPictureUntilSuccess(null, 0, "Hebrew", mockDeps);
+
+    expect(result.word).toBe("ספר");
+    expect(generateWord).toHaveBeenCalledWith(null, 0, "Hebrew");
+  });
+
   it("asks for a topic word that avoids words recently played on the topic", async () => {
     mockDeps.recentTopicWords.mockResolvedValue(["routing", "guardrail"]);
 

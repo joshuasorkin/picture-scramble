@@ -22,6 +22,14 @@ export interface IGame extends Document {
   contact?: Contact;
   sharedFrom?: string;
   shareCount?: number;
+  scrambleOutOfPlace?: number;
+  solvedBy?: "auto" | "pull";
+  autoCheckMs?: number;
+  pullCheckMs?: number[];
+  autoCheckErrors?: number;
+  sharpenCount?: number;
+  pixelated?: boolean;
+  feedback?: { reason: string; date: Date }[];
 }
 
 const gameSchema = new Schema<IGame>({
@@ -51,9 +59,32 @@ const gameSchema = new Schema<IGame>({
   sharedFrom: { type: String },
   // Times the player tapped Share on this game
   shareCount: { type: Number },
+  // Letters not in their solved position when the puzzle is first shown
+  scrambleOutOfPlace: { type: Number },
+  // How the round was solved: "auto" when a tile drop matched the answer,
+  // "pull" when the player dragged the rack onto the picture to check it. A
+  // pull that comes back correct means the check after the last drop missed it
+  solvedBy: { type: String, enum: ["auto", "pull"] },
+  // From the tile drop that solved the round to the solve on screen, measured
+  // by the client
+  autoCheckMs: { type: Number },
+  // Each pull-to-check, from release to the answer on screen (latest 20)
+  pullCheckMs: { type: [Number], default: undefined },
+  // Times the check after a tile drop failed in the browser
+  autoCheckErrors: { type: Number },
+  // Taps to sharpen the pixelated picture
+  sharpenCount: { type: Number },
+  // The "Blocky pictures" setting when the round started (unset before it existed)
+  pixelated: { type: Boolean },
+  // Problems the player reported, at most one of each reason
+  feedback: {
+    type: [{ _id: false, reason: { type: String, required: true }, date: { type: Date, required: true } }],
+    default: undefined,
+  },
 });
 
 gameSchema.index({ date_start: 1 }, { sparse: true });
+gameSchema.index({ "feedback.date": 1 }, { sparse: true });
 
 export const Game =
   (mongoose.models["Game"] as mongoose.Model<IGame>) ??

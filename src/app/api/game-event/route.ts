@@ -2,12 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { connectToDatabase } from "@/lib/db/connection";
 import {
+  recordCheckError,
+  recordFeedback,
   recordGameHide,
   recordGameShare,
   recordGameSkip,
   recordGameStart,
   recordGameSolve,
+  recordPullCheck,
+  recordSharpen,
 } from "@/lib/analytics/game-events";
+import { reportedMs } from "@/lib/analytics/reported-ms";
+import { FEEDBACK_REASON_IDS } from "@/lib/game/feedback";
 import { reportedSeconds } from "@/lib/analytics/reported-seconds";
 import { touchVisit } from "@/lib/analytics/visits";
 
@@ -22,16 +28,21 @@ const bodySchema = z.discriminatedUnion("type", [
     referrer: z.string().max(2048).optional(),
     utmSource: z.string().max(100).optional(),
   }),
-  z.object({ type: z.literal("start"), gameId }),
+  z.object({ type: z.literal("start"), gameId, pixelated: z.boolean().optional() }),
   z.object({
     type: z.literal("solve"),
     gameId,
     solution: z.string().min(1),
     solveSeconds: reportedSeconds,
+    checkMs: reportedMs,
   }),
   z.object({ type: z.literal("share"), gameId }),
   z.object({ type: z.literal("hide"), gameId, activeSeconds: reportedSeconds }),
   z.object({ type: z.literal("skip"), gameId, activeSeconds: reportedSeconds }),
+  z.object({ type: z.literal("pullCheck"), gameId, ms: z.number().int().min(0).max(10 * 60 * 1000) }),
+  z.object({ type: z.literal("checkError"), gameId }),
+  z.object({ type: z.literal("sharpen"), gameId }),
+  z.object({ type: z.literal("feedback"), gameId, reason: z.enum(FEEDBACK_REASON_IDS) }),
 ]);
 
 // Keep only the referring site's hostname, and only when it is another site.
@@ -68,19 +79,29 @@ export async function POST(request: NextRequest) {
       });
     } else if (event.type === "start") {
       const visit = await touchVisit(visitorId);
-      await recordGameStart(event.gameId, visitorId, visit.id);
+      await recordGameStart(event.gameId, visitorId, visit.id, event.pixelated);
     } else if (event.type === "solve") {
       await touchVisit(visitorId);
-      await recordGameSolve(event.gameId, event.solution, event.solveSeconds);
+      await recordGameSolve(event.gameId, event.solution, event.solveSeconds, event.checkMs);
     } else if (event.type === "share") {
       await touchVisit(visitorId);
       await recordGameShare(event.gameId);
     } else if (event.type === "hide") {
       await touchVisit(visitorId);
       await recordGameHide(event.gameId, event.activeSeconds);
-    } else {
+    } else if (event.type === "skip") {
       await touchVisit(visitorId);
       await recordGameSkip(event.gameId, event.activeSeconds);
+    } else if (event.type === "pullCheck") {
+      await recordPullCheck(event.gameId, event.ms);
+    } else if (event.type === "checkError") {
+      await recordCheckError(event.gameId);
+    } else if (event.type === "sharpen") {
+      await touchVisit(visitorId);
+      await recordSharpen(event.gameId);
+    } else {
+      await touchVisit(visitorId);
+      await recordFeedback(event.gameId, event.reason);
     }
 
     const response = new NextResponse(null, { status: 204 });

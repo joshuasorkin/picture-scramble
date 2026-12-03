@@ -1,5 +1,7 @@
 "use client";
 
+import { tileLetter } from "@/lib/game/letters";
+
 interface TileProps {
   char: string;
   x: number;
@@ -47,7 +49,7 @@ export default function Tile({
         className="tile-text"
         style={{ fontSize: `${fontSize}px` }}
       >
-        {char}
+        {tileLetter(char)}
       </text>
     </g>
   );

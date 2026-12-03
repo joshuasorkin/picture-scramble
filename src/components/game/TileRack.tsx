@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useCallback, useEffect } from "react";
+import { useRef, useCallback, useEffect, useMemo } from "react";
 import { useTileDrag } from "@/hooks/useTileDrag";
 import { useRackDrag } from "@/hooks/useRackDrag";
 import Tile from "./Tile";
+import { isRightToLeft, rackToWord, wordPositionsInRack } from "@/lib/game/letters";
 
 interface TileRackProps {
   scramble: string;
@@ -28,12 +29,27 @@ export default function TileRack({
   const rackStringRef = useRef("");
   const bounceApplied = useRef(false);
 
+  // The tiles are handled left to right; a Hebrew or Arabic word reads right
+  // to left, so the rack is read backwards and the wrong letters the server
+  // finds (counted from the word's start) are mirrored onto the tiles
+  const rightToLeft = isRightToLeft(scramble);
+  const rackMismatches = useMemo(
+    () => wordPositionsInRack(mismatches, [...scramble].length, rightToLeft),
+    [mismatches, scramble, rightToLeft]
+  );
+
   const handleRackStringChange = useCallback(
     (rs: string) => {
-      rackStringRef.current = rs;
-      onRackStringChange(rs);
+      const word = rackToWord(rs, rightToLeft);
+      rackStringRef.current = word;
+      onRackStringChange(word);
     },
-    [onRackStringChange]
+    [onRackStringChange, rightToLeft]
+  );
+
+  const handleAutoSubmit = useCallback(
+    (rs: string) => onAutoSubmit(rackToWord(rs, rightToLeft)),
+    [onAutoSubmit, rightToLeft]
   );
 
   const {
@@ -51,9 +67,9 @@ export default function TileRack({
     scramble,
     containerRef,
     disabled,
-    mismatches,
+    mismatches: rackMismatches,
     onRackStringChange: handleRackStringChange,
-    onAutoSubmit,
+    onAutoSubmit: handleAutoSubmit,
   });
 
   const handlePullSubmit = useCallback(() => {
@@ -134,8 +150,8 @@ export default function TileRack({
           y={0}
           width={tileWidth}
           bevelRadius={bevelRadius}
-          isMismatch={mismatches.includes(tile.index)}
-          isLocked={mismatches.length > 0 && !mismatches.includes(tile.index)}
+          isMismatch={rackMismatches.includes(tile.index)}
+          isLocked={rackMismatches.length > 0 && !rackMismatches.includes(tile.index)}
           isDragging={i === draggingIndex}
           fontSize={fontSize}
           onDragStart={(e) => handleDragStart(e, i)}
@@ -152,7 +168,7 @@ export default function TileRack({
           y={0}
           width={tileWidth}
           bevelRadius={bevelRadius}
-          isMismatch={mismatches.includes(tiles[draggingIndex].index)}
+          isMismatch={rackMismatches.includes(tiles[draggingIndex].index)}
           isLocked={false}
           isDragging={true}
           fontSize={fontSize}

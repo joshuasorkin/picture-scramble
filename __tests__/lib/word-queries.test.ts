@@ -24,6 +24,45 @@ describe("getRandomWordByLanguage", () => {
     expect(result).toBe("hello");
   });
 
+  it("skips words with characters other than letters", async () => {
+    await Word.create({ word: "table+", language: "English" });
+    await Word.create({ word: "t-shirt", language: "English" });
+    await Word.create({ word: "journey.", language: "English" });
+    await Word.create({ word: "net income", language: "English" });
+    await Word.create({ word: "h4x0rz", language: "English" });
+
+    expect(await getRandomWordByLanguage("English")).toBeNull();
+
+    await Word.create({ word: "карандаш", language: "English" });
+    expect(await getRandomWordByLanguage("English")).toBe("карандаш");
+  });
+
+  it("skips words a game used in the last 24 hours", async () => {
+    await Word.create({ word: "שלום", language: "Hebrew" });
+    await Word.create({ word: "ספר", language: "Hebrew" });
+    const game = {
+      language: "Hebrew",
+      solutionHash: "x",
+      picture: "http://example.com/pic.png",
+      compliment: "!",
+    };
+    await Game.create({ ...game, solution: "שלום", scramble: "םולש", date_create: new Date() });
+    // Played two days ago: free to use again
+    await Game.create({
+      ...game,
+      solution: "ספר",
+      scramble: "רפס",
+      date_create: new Date(Date.now() - 48 * 60 * 60 * 1000),
+    });
+
+    for (let i = 0; i < 5; i++) {
+      expect(await getRandomWordByLanguage("Hebrew")).toBe("ספר");
+    }
+
+    await Game.create({ ...game, solution: "ספר", scramble: "רפס", date_create: new Date() });
+    expect(await getRandomWordByLanguage("Hebrew")).toBeNull();
+  });
+
   it("returns null for language with no words", async () => {
     await Word.create({ word: "hello", language: "English" });
 

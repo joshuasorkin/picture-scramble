@@ -4,6 +4,8 @@ import { connectToDatabase } from "@/lib/db/connection";
 import { getStats } from "@/lib/analytics/stats";
 import { getRetention } from "@/lib/analytics/retention";
 import { getSources } from "@/lib/analytics/sources";
+import { getCheckStats } from "@/lib/analytics/checks";
+import { getFeedbackReports } from "@/lib/analytics/feedback";
 import { isStatsKey, parseStatsRange } from "@/lib/analytics/stats-range";
 import StatsDashboard from "@/components/stats/StatsDashboard";
 import "./stats.css";
@@ -38,15 +40,25 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
     : requested.error.issues.map((i) => i.message).join("; ");
 
   await connectToDatabase();
-  const [stats, retention, sources] = await Promise.all([
+  const [stats, retention, sources, checks, feedback] = await Promise.all([
     getStats(range.from, range.to, range.timezone),
     getRetention(range.from, range.to, range.timezone),
     getSources(range.from, range.to, range.timezone),
+    getCheckStats(range.from, range.to, range.timezone),
+    getFeedbackReports(range.from, range.to, range.timezone),
   ]);
 
   return (
     <div className="stats-root">
-      <StatsDashboard stats={stats} retention={retention} sources={sources} statsKey={key!} error={error} />
+      <StatsDashboard
+        stats={stats}
+        retention={retention}
+        sources={sources}
+        checks={checks}
+        feedback={feedback}
+        statsKey={key!}
+        error={error}
+      />
     </div>
   );
 }

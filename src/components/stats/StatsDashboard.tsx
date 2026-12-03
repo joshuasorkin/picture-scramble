@@ -1,6 +1,10 @@
 import type { Stats } from "@/lib/analytics/stats";
 import type { Retention } from "@/lib/analytics/retention";
 import type { SourceRow } from "@/lib/analytics/sources";
+import type { CheckStats } from "@/lib/analytics/checks";
+import type { FeedbackRow } from "@/lib/analytics/feedback";
+import ChecksPanel from "./ChecksPanel";
+import FeedbackTable from "./FeedbackTable";
 import DailyChart from "./DailyChart";
 import RangeControls from "./RangeControls";
 import RetentionTable from "./RetentionTable";
@@ -11,11 +15,13 @@ interface Props {
   stats: Stats;
   retention: Retention;
   sources: SourceRow[];
+  checks: CheckStats;
+  feedback: FeedbackRow[];
   statsKey: string;
   error?: string;
 }
 
-export default function StatsDashboard({ stats, retention, sources, statsKey, error }: Props) {
+export default function StatsDashboard({ stats, retention, sources, checks, feedback, statsKey, error }: Props) {
   const { total, days, from, to, timezone } = stats;
   const newestFirst = [...days].reverse();
 
@@ -127,6 +133,10 @@ export default function StatsDashboard({ stats, retention, sources, statsKey, er
       <RetentionTable retention={retention} />
 
       <SourcesTable sources={sources} />
+
+      <FeedbackTable feedback={feedback} />
+
+      <ChecksPanel checks={checks} />
 
       <p className="stats-muted">
         A visit ends after 30 minutes without activity. A puzzle counts as played once it is

@@ -15,8 +15,9 @@ AI-generated word scramble game ("Utu's Wild Words"). Players unscramble words b
 
 ## Key Patterns
 - **API:** Route Handlers in `src/app/api/` (GET/POST with Web Request API)
-- **Client state:** React hooks (`useGame`, `useTileDrag`, `useRackDrag`, `usePreloadGames`)
-- **Language:** URL param `?lang=Spanish` (no server sessions)
+- **Client state:** React hooks (`useGame`, `useSettings`, `useTileDrag`, `useRackDrag`, `usePreloadGames`)
+- **Language/topic:** chosen in settings and saved in localStorage; a URL param (`?lang=Spanish`, `?topic=space`) wins for the visit (no server sessions)
+- **Settings:** player preferences in localStorage (`src/lib/game/settings.ts`), opened from the gear button
 - **Validation:** Zod schemas for env vars, API params, and DB documents
 - **Testing:** Vitest + mongodb-memory-server for integration tests
 
@@ -66,15 +67,21 @@ src/
 - [ ] Victory animation (360° spin + glitter)
 - [ ] Score increments correctly
 - [ ] Click to continue → next game
-- [ ] After click to continue, the next picture grows in from a random spot over ~2 s, smoothly on a phone (skip swaps it in at once)
+- [ ] After click to continue, the next picture grows in from a random spot over ~1 s, smoothly on a phone (skip swaps it in at once)
 - [ ] Timer starts at 0:00, counts up, and stops on solve
 - [ ] Timer pauses while you're on another tab and resumes when you come back
 - [ ] Share button appears on solve; share sheet (phone) or "Link copied!" (desktop)
 - [ ] Shared link opens that puzzle first, keeps ?lang/?topic for later games, and drops ?puzzle from the URL
+- [ ] Picture is sharp by default; with Blocky pictures on, it starts blocky and each tap (or "Tap to sharpen") sharpens it a step and the solve is worth 1 point less; 4 taps reach full resolution
+- [ ] Picture is sharp after solving; after click to continue the next one grows in blocky
+- [ ] Gear (top right) opens Settings; "Blocky pictures" is off by default, turning it on makes the picture blocky at once and stays on after a reload, turning it off sharpens it for free; the count of rounds played with it off shows on /stats
+- [ ] Flag button opens "What's wrong with this puzzle?"; tapped reasons show ✓ and stay sent for that puzzle
+- [ ] Reported problems and answer-check stats show on /stats
 - [ ] Skip button works
 - [ ] No artist contact icon in the footer; skip button is a comfortable tap target on mobile
 - [ ] Help (?) button opens "How to play" modal; closes via X or tapping outside
 - [ ] Footer doesn't shift when the skip button hides after a solve
 - [ ] Preloading works (2nd game loads instantly)
 - [ ] Language via URL param works (?lang=Spanish)
+- [ ] Choosing a language or topic in settings starts a new puzzle in it on close, updates the URL, and is remembered on a bare visit; a ?lang= link isn't saved
 - [ ] Responsive layout on desktop (max-w-lg centered)

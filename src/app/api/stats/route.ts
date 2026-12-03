@@ -3,6 +3,8 @@ import { connectToDatabase } from "@/lib/db/connection";
 import { getStats } from "@/lib/analytics/stats";
 import { getRetention } from "@/lib/analytics/retention";
 import { getSources } from "@/lib/analytics/sources";
+import { getCheckStats } from "@/lib/analytics/checks";
+import { getFeedbackReports } from "@/lib/analytics/feedback";
 import { isStatsKey, parseStatsRange } from "@/lib/analytics/stats-range";
 
 export async function GET(request: NextRequest) {
@@ -27,12 +29,14 @@ export async function GET(request: NextRequest) {
     const { from, to, timezone } = parseResult.data;
 
     await connectToDatabase();
-    const [stats, retention, sources] = await Promise.all([
+    const [stats, retention, sources, checks, feedback] = await Promise.all([
       getStats(from, to, timezone),
       getRetention(from, to, timezone),
       getSources(from, to, timezone),
+      getCheckStats(from, to, timezone),
+      getFeedbackReports(from, to, timezone),
     ]);
-    return NextResponse.json({ ...stats, retention, sources });
+    return NextResponse.json({ ...stats, retention, sources, checks, feedback });
   } catch (error) {
     console.error("Error fetching stats:", error);
     return NextResponse.json(

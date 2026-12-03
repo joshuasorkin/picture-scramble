@@ -13,6 +13,7 @@ function createGame(overrides: Record<string, unknown> = {}) {
     solution: "albedo",
     solutionHash: getSHA256Hash("albedo"),
     scramble: "doblea",
+    scrambleOutOfPlace: 6,
     picture: "https://img.test/img/abc.webp",
     compliment: "¡Brillas!",
     contact: { name: "Artist" },
@@ -32,7 +33,7 @@ describe("copySharedGame", () => {
 
     expect(copy!.id).not.toBe(source.id);
     expect(copy!.sharedFrom).toBe(source.id);
-    for (const field of ["language", "topic", "solution", "solutionHash", "scramble", "picture", "compliment"] as const) {
+    for (const field of ["language", "topic", "solution", "solutionHash", "scramble", "scrambleOutOfPlace", "picture", "compliment"] as const) {
       expect(copy![field]).toBe(source[field]);
     }
     expect(copy!.contact).toEqual({ name: "Artist" });

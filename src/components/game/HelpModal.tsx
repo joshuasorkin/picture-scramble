@@ -29,7 +29,15 @@ export default function HelpModal({ isOpen, onClose }: HelpModalProps) {
             letters turn red and right ones turn green and lock; swap the red tiles until it&apos;s
             solved.
           </li>
-          <li>Each puzzle is worth 10 points, minus 1 for every wrong guess.</li>
+          <li>
+            For a harder game, turn on blocky pictures in settings (the gear). Each picture then
+            starts out blocky; tap it to sharpen it, at a cost of 1 point per tap.
+          </li>
+          <li>
+            Each puzzle is worth 10 points, minus 1 for every wrong guess and every tap to sharpen
+            (but always at least 1).
+          </li>
+          <li>Something wrong with a puzzle? Tap the flag to tell us.</li>
           <li>The timer counts how long you take. Tap the skip button for a new word.</li>
         </ul>
       </div>

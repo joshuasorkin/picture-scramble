@@ -23,6 +23,7 @@ export async function copySharedGame(
     solution: source.solution,
     solutionHash: source.solutionHash,
     scramble: source.scramble,
+    scrambleOutOfPlace: source.scrambleOutOfPlace,
     picture: source.picture,
     compliment: source.compliment,
     contact: source.contact,

@@ -41,7 +41,12 @@ export async function GET(request: NextRequest) {
     let mismatches: number[] = [];
 
     if (checkResult) {
-      await Game.findByIdAndUpdate(gameId, { date_solve: new Date(), solveSeconds });
+      // A correct pull means the check after the last tile drop didn't catch it
+      await Game.findByIdAndUpdate(gameId, {
+        date_solve: new Date(),
+        solveSeconds,
+        solvedBy: "pull",
+      });
     } else {
       mismatches = findMismatches(game.solution, playerSolution);
     }

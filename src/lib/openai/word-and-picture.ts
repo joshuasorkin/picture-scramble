@@ -16,6 +16,10 @@ export interface WordAndPictureResult {
   contact: Contact | null;
 }
 
+function isEnglish(language: string): boolean {
+  return language.trim().toLowerCase() === "english";
+}
+
 // Unexpected errors (e.g. OpenAI failures) before giving up
 export const MAX_FAILURES = 3;
 // All attempts, including routine retries for repeated or too-long words
@@ -43,7 +47,9 @@ export async function generateWordAndPictureUntilSuccess(
   while (!success) {
     attempts++;
     try {
-      if (alreadyShownToday && generateAttempts > 3) {
+      // The word list is English, so only an English game falls back to it;
+      // other languages keep generating
+      if (alreadyShownToday && generateAttempts > 3 && isEnglish(language)) {
         word = getRandomWord();
       } else if (topicParam) {
         // Topic specified — generate a fresh word from OpenAI, steering away

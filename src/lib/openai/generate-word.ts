@@ -1,6 +1,7 @@
 import { CHAT_MODEL, getOpenAIClient } from "./client";
 import fs from "fs";
 import path from "path";
+import { fitsLanguage, realWordNote, wordListNote } from "@/lib/game/language-rules";
 
 // Models answer "a random word" with the same word nearly every time, so ask
 // for a list and pick from it
@@ -28,18 +29,22 @@ export function getRandomWord(wordList?: string[]): string {
  * Pick a random word from a comma- or newline-separated model response,
  * keeping only single words of 4 to maxLength letters. Words in `avoid` are
  * skipped unless every usable word is in it, so a small topic still plays.
+ * Words `fits` rejects (e.g. not in the language's letters) are left out.
  */
 export function pickWord(
   response: string,
   maxLength: number,
   random: () => number = Math.random,
-  avoid: string[] = []
+  avoid: string[] = [],
+  fits: (word: string) => boolean = () => true
 ): string | null {
   const candidates = response
     .split(/[,\n]/)
-    .map((w) => w.trim().toLowerCase().replace(/^["'“‘]+|["'”’.!]+$/g, ""))
+    // NFC, so an accented letter sent as letter + combining mark counts as one letter
+    .map((w) => w.normalize("NFC").trim().toLowerCase().replace(/^["'“‘]+|["'”’.!]+$/g, ""))
     .filter((w) => /^\p{L}+$/u.test(w))
-    .filter((w) => [...w].length >= 4 && [...w].length <= maxLength);
+    .filter((w) => [...w].length >= 4 && [...w].length <= maxLength)
+    .filter(fits);
   if (candidates.length === 0) {
     return null;
   }
@@ -64,7 +69,7 @@ export async function isRealWord(
     messages: [
       {
         role: "user",
-        content: `Is "${word}" a real, correctly spelled, complete ${language} word${field}? Answer only yes or no.`,
+        content: `Is "${word}" a real, correctly spelled, complete ${language} word${realWordNote(language)}${field}? Answer only yes or no.`,
       },
     ],
     max_completion_tokens: 10,
@@ -122,7 +127,9 @@ export async function generateWord(
   const client = getOpenAIClient();
   const response = await client.chat.completions.create({
     model: CHAT_MODEL,
-    messages: [{ role: "user", content: prompt + WORD_LIST_SUFFIX + avoidSuffix }],
+    messages: [
+      { role: "user", content: prompt + WORD_LIST_SUFFIX + wordListNote(language) + avoidSuffix },
+    ],
     max_completion_tokens: 200,
     reasoning_effort: "none",
   });
@@ -132,7 +139,9 @@ export async function generateWord(
   const taken = [...avoid];
   const fake: string[] = [];
   for (;;) {
-    const word = pickWord(content, wordLengthMax, Math.random, [...taken, ...fake]);
+    const word = pickWord(content, wordLengthMax, Math.random, [...taken, ...fake], (w) =>
+      fitsLanguage(w, language)
+    );
     if (!word || fake.includes(word)) {
       throw new Error("No usable word in OpenAI response");
     }

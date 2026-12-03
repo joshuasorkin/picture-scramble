@@ -45,6 +45,13 @@ describe("recordGameStart", () => {
     expect(updated?.visitorId).toBe("visitor-a");
     expect(updated?.visitId).toBe("visit-1");
     expect(updated?.date_start).toBeInstanceOf(Date);
+    expect(updated?.pixelated).toBeUndefined();
+  });
+
+  it("records whether the picture started pixelated", async () => {
+    const game = await createGame();
+    await recordGameStart(game.id, "visitor-a", "visit-1", false);
+    expect((await Game.findById(game.id))?.pixelated).toBe(false);
   });
 });
 

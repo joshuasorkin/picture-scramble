@@ -2,11 +2,27 @@ import { Word } from "@/lib/db/models/word";
 import { Game } from "@/lib/db/models/game";
 import { TopicWord, TOPIC_WORD_TTL_SECONDS } from "@/lib/db/models/topic-word";
 
+// Only words made of letters can be played as tiles. Words saved before
+// generated words were filtered include "table+", "t-shirt" and "journey."
+const LETTERS_ONLY = /^\p{L}+$/u;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * A random saved word in the language that no game has used in the last 24
+ * hours, or null when there is none (so a new word is generated). Leaving out
+ * the recent words here matters for a language with few saved words: sampling
+ * them all would keep landing on one just played.
+ */
 export async function getRandomWordByLanguage(
   language: string
 ): Promise<string | null> {
+  const recent: string[] = await Game.distinct("solution", {
+    language,
+    date_create: { $gte: new Date(Date.now() - DAY_MS) },
+  });
   const randomWordDoc = await Word.aggregate([
-    { $match: { language } },
+    { $match: { language, word: { $regex: LETTERS_ONLY, $nin: recent } } },
     { $sample: { size: 1 } },
   ]);
 

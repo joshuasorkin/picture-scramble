@@ -2,7 +2,8 @@
  * Fisher-Yates shuffle a single word.
  */
 export function scrambleWord(word: string): string {
-  const characters = word.split("");
+  // By code point, so a letter outside the BMP isn't split in two
+  const characters = [...word];
 
   for (let i = characters.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));

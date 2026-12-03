@@ -55,6 +55,26 @@ describe("getRandomWord", () => {
 });
 
 describe("pickWord", () => {
+  it("counts an accented letter sent as letter + combining mark as one letter", () => {
+    // "café" with the accent as a separate combining mark
+    expect(pickWord("cafe\u0301", 9, () => 0)).toBe("café");
+  });
+
+  it("leaves out words the language check rejects", () => {
+    const hebrewOnly = (w: string) => /\p{Script=Hebrew}/u.test(w);
+    expect(pickWord("shalom, שלום", 9, () => 0, [], hebrewOnly)).toBe("שלום");
+    expect(pickWord("shalom", 9, () => 0, [], hebrewOnly)).toBeNull();
+  });
+
+  it("counts each kana as one letter", () => {
+    expect(pickWord("ねこ, ともだち", 9, () => 0)).toBe("ともだち");
+  });
+
+  it("keeps letters of other alphabets", () => {
+    expect(pickWord("Кошка, σοφός", 9, () => 0)).toBe("кошка");
+    expect(pickWord("Кошка, σοφός", 9, () => 0.9)).toBe("σοφός");
+  });
+
   it("picks from a comma-separated list using the random source", () => {
     expect(pickWord("apple, chair, river", 9, () => 0)).toBe("apple");
     expect(pickWord("apple, chair, river", 9, () => 0.99)).toBe("river");
